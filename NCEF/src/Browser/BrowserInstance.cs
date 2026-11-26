@@ -27,6 +27,7 @@ namespace NCEF.Browser
             Log.Info($"Initializing BrowserInstance for SpoutID: {_spoutId}, URL: {InitialUrl}");
             string userDataPath = Path.Combine(Environment.CurrentDirectory, "User Data");
             WebBrowser = new WebView2WebBrowser(_spoutId);
+            WebBrowser.DialogHandler = (kind, message) => _controller.CallJava("scriptDialog", kind, message);
             await WebBrowser.InitializeAsync(InitialUrl, userDataPath);
         }
     }

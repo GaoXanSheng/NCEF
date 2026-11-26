@@ -111,6 +111,13 @@ namespace NCEF.Controller
             _jsBridgeHandler = bridgeHandler;
         }
 
+        public System.Threading.Tasks.Task<object> CallJava(string method, params object[] args)
+        {
+            JsBridgeHandler bridge = _jsBridgeHandler;
+            if (bridge == null) return System.Threading.Tasks.Task.FromResult<object>(null);
+            return bridge.Call(method, args);
+        }
+
         public void BindJsBridge()
         {
             RunOnUIThread(() =>

@@ -22,6 +22,8 @@ namespace NCEF.Browser
 
         public CoreWebView2Controller Controller { get; private set; }
         public CoreWebView2 CoreWebView2 => Controller?.CoreWebView2;
+        public Func<int, string, Task<object>> DialogHandler { get; set; }
+        private const int DialogTimeoutMs = 3000;
 
         private Device1 _dxDevice;
         private SpoutDX _spoutSender;
@@ -121,22 +123,23 @@ namespace NCEF.Browser
             };
 
             // The default WebView2 dialog lives in the host window, which sits offscreen and never activates,
-            // so an alert()/confirm() would block the page forever. Answer every dialog ourselves.
-            CoreWebView2.ScriptDialogOpening += (sender, args) =>
+            // so an alert()/confirm() would block the page forever. Ask the game and answer ourselves.
+            CoreWebView2.ScriptDialogOpening += OnScriptDialog;
+
+            // Permission prompts have the same problem: the built-in prompt is invisible, so deny by default.
+            CoreWebView2.PermissionRequested += (sender, args) =>
             {
-                Log.Info($"[WebView2] script dialog {args.Kind}: {args.Message}");
-                try
-                {
-                    if (args.Kind == CoreWebView2ScriptDialogKind.Prompt)
-                    {
-                        args.ResultText = string.Empty;
-                    }
-                    args.Accept();
-                }
-                catch (Exception ex)
-                {
-                    Log.Error("Could not answer the script dialog", ex);
-                }
+                Log.Info($"[WebView2] permission request {args.PermissionKind} from {args.Uri}, denying");
+                args.State = CoreWebView2PermissionState.Deny;
+            };
+
+            CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
+
+            // A download surface lives in the host window too, so refuse downloads instead of leaving them half started.
+            CoreWebView2.DownloadStarting += (sender, args) =>
+            {
+                args.Cancel = true;
+                Log.Warn($"[WebView2] download refused: {args.ResultFilePath}");
             };
 
             string targetUrl = initialUrl;
@@ -244,6 +247,49 @@ namespace NCEF.Browser
                 });
 
                 _dxgiSurface1 = _compositeTexture.QueryInterface<Surface1>();
+            }
+        }
+
+        private async void OnScriptDialog(object sender, CoreWebView2ScriptDialogOpeningEventArgs args)
+        {
+            string message = args.Message ?? string.Empty;
+            int kind = (int)args.Kind;
+            Log.Info($"[WebView2] script dialog {args.Kind}: {message}");
+
+            CoreWebView2Deferral deferral = args.GetDeferral();
+            try
+            {
+                object answer = null;
+                if (DialogHandler != null)
+                {
+                    Task<object> pending = DialogHandler(kind, message);
+                    Task finished = await Task.WhenAny(pending, Task.Delay(DialogTimeoutMs));
+                    if (finished == pending && pending.Status == TaskStatus.RanToCompletion)
+                    {
+                        answer = pending.Result;
+                    }
+                    else
+                    {
+                        Log.Warn($"[WebView2] no answer for dialog {args.Kind} within {DialogTimeoutMs}ms, using the default");
+                    }
+                }
+
+                if (args.Kind == CoreWebView2ScriptDialogKind.Prompt)
+                {
+                    args.ResultText = answer as string ?? string.Empty;
+                }
+
+                // This SDK exposes no Cancel, so a confirm() always answers true.
+                args.Accept();
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Could not answer the script dialog", ex);
+                try { args.Accept(); } catch { }
+            }
+            finally
+            {
+                try { deferral.Complete(); } catch { }
             }
         }
 
