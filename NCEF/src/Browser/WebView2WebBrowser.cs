@@ -120,6 +120,25 @@ namespace NCEF.Browser
                 }
             };
 
+            // The default WebView2 dialog lives in the host window, which sits offscreen and never activates,
+            // so an alert()/confirm() would block the page forever. Answer every dialog ourselves.
+            CoreWebView2.ScriptDialogOpening += (sender, args) =>
+            {
+                Log.Info($"[WebView2] script dialog {args.Kind}: {args.Message}");
+                try
+                {
+                    if (args.Kind == CoreWebView2ScriptDialogKind.Prompt)
+                    {
+                        args.ResultText = string.Empty;
+                    }
+                    args.Accept();
+                }
+                catch (Exception ex)
+                {
+                    Log.Error("Could not answer the script dialog", ex);
+                }
+            };
+
             string targetUrl = initialUrl;
             if (string.IsNullOrWhiteSpace(targetUrl))
             {
