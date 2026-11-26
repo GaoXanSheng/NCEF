@@ -63,12 +63,26 @@ namespace NCEF.Browser
         private const int WS_EX_TRANSPARENT = 0x00000020;
         private const int WS_EX_NOACTIVATE = 0x08000000;
         private const int WS_EX_TOOLWINDOW = 0x00000080;
-        private const int WS_EX_LAYERED = 0x00080000;
+
+        private sealed class HostForm : Form
+        {
+            protected override bool ShowWithoutActivation => true;
+
+            protected override CreateParams CreateParams
+            {
+                get
+                {
+                    CreateParams cp = base.CreateParams;
+                    cp.ExStyle |= WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT;
+                    return cp;
+                }
+            }
+        }
 
         public async Task InitializeAsync(string initialUrl, string cachePath)
         {
             // Position hostForm far offscreen at (-20000, -20000) with click-through (WS_EX_TRANSPARENT) and no-activate styles
-            _hostForm = new Form
+            _hostForm = new HostForm
             {
                 Text = "NCEF_WV2_HOST",
                 FormBorderStyle = FormBorderStyle.None,
@@ -83,7 +97,7 @@ namespace NCEF.Browser
             try
             {
                 int exStyle = GetWindowLong(_hostForm.Handle, GWL_EXSTYLE);
-                SetWindowLong(_hostForm.Handle, GWL_EXSTYLE, exStyle | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_LAYERED);
+                SetWindowLong(_hostForm.Handle, GWL_EXSTYLE, exStyle | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
             }
             catch { }
 
