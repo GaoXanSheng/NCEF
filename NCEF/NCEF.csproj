@@ -9,6 +9,7 @@
         <AppDesignerFolder>Properties</AppDesignerFolder>
         <RootNamespace>NCEF</RootNamespace>
         <AssemblyName>NCEF</AssemblyName>
+        <ApplicationIcon>NCEF.ico</ApplicationIcon>
         <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
         <FileAlignment>512</FileAlignment>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
